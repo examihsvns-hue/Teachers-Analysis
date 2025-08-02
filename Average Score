@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PT-1 Result Analysis Dashboard (A.Y. 2025-26)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f4; }
+        .chart-container { width: 90%; margin: 20px auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        select { margin: 10px auto; display: block; padding: 8px; font-size: 16px; border-radius: 4px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; font-size: 12px; }
+        th { background-color: #f2f2f2; }
+    </style>
+</head>
+<body class="p-4">
+    <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">PT-1 Result Analysis Dashboard (A.Y. 2025-26)</h1>
+    <div class="flex justify-center space-x-4 mb-4">
+        <select id="classFilter" class="p-2 border rounded-lg">
+            <option value="all">All Classes</option>
+            <option value="1st">1st Grade</option>
+            <option value="2nd">2nd Grade</option>
+            <option value="3rd">3rd Grade</option>
+            <option value="4th">4th Grade</option>
+            <option value="5th">5th Grade</option>
+            <option value="6th">6th Grade</option>
+            <option value="7th">7th Grade</option>
+            <option value="8th">8th Grade</option>
+            <option value="9th">9th Grade</option>
+            <option value="10th">10th Grade</option>
+            <option value="11th">11th Grade</option>
+            <option value="12th">12th Grade</option>
+        </select>
+        <select id="sectionFilter" class="p-2 border rounded-lg">
+            <option value="all">All Sections</option>
+            <!-- Options populated dynamically -->
+        </select>
+        <select id="chartType" class="p-2 border rounded-lg">
+            <option value="avg">Average Marks</option>
+            <option value="above90">Students Above 90%</option>
+            <option value="below33">Students Below 33%</option>
+        </select>
+    </div>
+    <div class="chart-container">
+        <canvas id="performanceChart"></canvas>
+    </div>
+    <div class="bg-white p-4 rounded-lg shadow overflow-x-auto">
+        <h2 class="text-xl font-semibold text-center mb-4">Summary Table</h2>
+        <table id="dataTable">
+            <thead>
+                <tr>
+                    <th>Class</th>
+                    <th>Subject</th>
+                    <th>Teacher</th>
+                    <th>Avg Score</th>
+                    <th>Students</th>
+                    <th>Above 90%</th>
+                    <th>Below 33%</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script>
+        // Embedded data (processed from Teachers avg.xlsx)
+        const data = {
+            '1A': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'EVS', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Diksha Keshari', 'Kavita Pandey', 'Nisha Sahani', 'Jaya Kundoo', 'Srishti', 'PRACHI SHRIVASTAVA'],
+                avg: [18.04, 17.54, 19.25, 19.33, 18.11, 17.93],
+                students: [28, 28, 28, 27, 27, 28],
+                above90: [14, 12, 23, 22, 12, 17],
+                below33: [0, 0, 0, 0, 0, 0]
+            },
+            '1B': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'EVS', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Reena Rai', 'Kavita Pandey', 'Nisha Sahani', 'Alka Gupta', 'Srishti', 'PRACHI SHRIVASTAVA'],
+                avg: [18.04, 17.26, 18.93, 19.57, 17.57, 16.37],
+                students: [27, 27, 28, 28, 28, 27],
+                above90: [13, 12, 21, 26, 12, 9],
+                below33: [0, 0, 0, 0, 0, 0]
+            },
+            '2A': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'EVS', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Reena Rai', 'Kavita Pandey', 'Srishti', 'Jaya Kundu', 'Diksha Keshari', 'PRACHI SHRIVASTAVA'],
+                avg: [16.31, 14.06, 12.65, 15.78, 16.63, 15.41],
+                students: [32, 31, 31, 32, 32, 32],
+                above90: [10, 4, 2, 3, 10, 4],
+                below33: [0, 0, 0, 0, 0, 0]
+            },
+            '2B': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'EVS', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Diksha Keshari', 'Sandhya', 'Dakshraj', 'Jaya Kundoo', 'Diksha Keshari', 'PRACHI SHRIVASTAVA'],
+                avg: [18.33, 18.77, 18.87, 18.27, 16.90, 18.26],
+                students: [30, 31, 30, 30, 31, 31],
+                above90: [14, 23, 20, 17, 8, 18],
+                below33: [0, 0, 0, 0, 0, 0]
+            },
+            '3A': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'EVS', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Sonal Sharma', 'Shalini Shukla', 'Dakshraj Tiwari', 'Dakshraj Tiwari', 'Shivani', 'PRACHI SHRIVASTAVA'],
+                avg: [16.23, 16.06, 19.07, 16.40, 14.24, 15.42],
+                students: [30, 31, 30, 30, 29, 31],
+                above90: [10, 7, 23, 12, 9, 12],
+                below33: [0, 0, 0, 0, 2, 1]
+            },
+            '3B': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'EVS', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Sonal', 'Shalini Shukla', 'Shritsti', 'Jaya Kundu', 'Shivani', 'PRACHI SHRIVASTAVA'],
+                avg: [15.19, 16.03, 14.88, 15.81, 14.28, 12.63],
+                students: [32, 32, 32, 32, 32, 32],
+                above90: [11, 8, 8, 13, 9, 3],
+                below33: [1, 0, 1, 1, 3, 3]
+            },
+            '3C': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'EVS', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Sonal', 'Kavita Pandey', 'Nupur Negi', 'Jaya Kundu', 'Shivani Kunwar', 'PRACHI SHRIVASTAVA'],
+                avg: [15.56, 14.69, 15.34, 14.69, 14.19, 15.41],
+                students: [32, 32, 32, 32, 31, 32],
+                above90: [5, 4, 7, 1, 5, 7],
+                below33: [0, 0, 0, 0, 2, 0]
+            },
+            '4A': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Diksha Keshari', 'Sandhya', 'Nupur Negi', 'Dakshraj Tiwari', 'Shivani', 'Shivani', 'PRACHI SHRIVASTAVA'],
+                avg: [13.03, 17.56, 11.86, 15.72, 13.49, 12.25, 12.29],
+                students: [36, 36, 36, 36, 35, 36, 35],
+                above90: [4, 17, 4, 15, 4, 5, 4],
+                below33: [0, 0, 6, 0, 4, 5, 6]
+            },
+            '4B': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Sonal Sharma', 'Shalini Shukla', 'Nupur Negi', 'Alka Gupta', 'Shivani', 'Shivani', 'PRACHI SHRIVASTAVA'],
+                avg: [12.31, 16.03, 11.11, 13.00, 11.69, 10.63, 10.34],
+                students: [35, 35, 35, 35, 35, 35, 35],
+                above90: [7, 13, 0, 6, 1, 4, 2],
+                below33: [8, 1, 7, 5, 8, 10, 12]
+            },
+            '4C': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Diksha Keshari', 'Sandhya Mishra', 'Srishti', 'Alka Gupta', 'Neha Kumari', 'Sonal Sharma', 'PRACHI SHRIVASTAVA'],
+                avg: [13.89, 16.06, 11.97, 14.67, 12.59, 15.69, 15.43],
+                students: [36, 35, 36, 36, 37, 36, 35],
+                above90: [9, 9, 0, 10, 5, 13, 13],
+                below33: [1, 0, 2, 2, 2, 1, 1]
+            },
+            '5A': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Reena Rai', 'Shalini', 'Nupur Negi', 'Daksh Raj', 'Neha', 'Neha', 'PRACHI SHRIVASTAVA'],
+                avg: [15.82, 15.55, 12.82, 15.43, 15.02, 9.80, 13.32],
+                students: [44, 44, 44, 44, 43, 44, 44],
+                above90: [14, 10, 3, 12, 14, 0, 6],
+                below33: [1, 0, 5, 0, 4, 11, 4]
+            },
+            '5B': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Reena Rai', 'Sandhya Mishra', 'Nupur Negi', 'Alka Gupta', 'Neha Kumari', 'Neha Kumari', 'PRACHI SHRIVASTAVA'],
+                avg: [15.93, 15.67, 12.43, 16.32, 14.88, 10.66, 12.90],
+                students: [44, 42, 44, 44, 43, 44, 42],
+                above90: [13, 11, 6, 18, 13, 3, 4],
+                below33: [2, 2, 9, 2, 5, 8, 4]
+            },
+            '5C': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER', 'SANSKRIT'],
+                teachers: ['Sonal Sharma', 'Shalini', 'Sristi', 'Alka Gupta', 'Shivani', 'Neha Kumari', 'PRACHI SHRIVASTAVA'],
+                avg: [14.60, 15.37, 11.07, 15.51, 14.05, 10.26, 12.26],
+                students: [43, 43, 43, 43, 43, 42, 43],
+                above90: [11, 8, 4, 11, 4, 0, 3],
+                below33: [1, 2, 6, 0, 1, 9, 3]
+            },
+            '6A': {
+                subjects: ['ENGLISH', 'HINDI', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER'],
+                teachers: ['Anjali KumarI', 'Sangeeta Singh', 'Twinkle', 'Vishal Pandey', 'Vani Yagnik', 'Ranjana Rai', 'M.S. Priya'],
+                avg: [14.83, 14.21, 12.74, 16.78, 14.61, 13.60, 12.27],
+                students: [41, 42, 42, 41, 41, 40, 41],
+                above90: [16, 6, 3, 18, 16, 5, 9],
+                below33: [4, 3, 5, 2, 6, 4, 10]
+            },
+            '6B': {
+                subjects: ['ENGLISH', 'HINDI', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER'],
+                teachers: ['Stela', 'Pooja Tiwari', 'Twinkle', 'Gyanvendra', 'Vani Yagnik', 'Ranjana Rai', 'M.S. Priya'],
+                avg: [11.00, 10.70, 11.09, 14.40, 11.84, 11.00, 10.09],
+                students: [42, 43, 43, 43, 43, 43, 43],
+                above90: [1, 1, 4, 5, 6, 1, 4],
+                below33: [10, 7, 11, 2, 8, 8, 13]
+            },
+            '6C': {
+                subjects: ['ENGLISH', 'HINDI', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER'],
+                teachers: ['Stela', 'Pooja Tiwari', 'Twinkle', 'Gyanvendra', 'Vani Yagnik', 'Ranjeet Dey', 'M.S. Priya'],
+                avg: [11.16, 10.63, 11.67, 13.60, 13.35, 13.88, 11.51],
+                students: [43, 43, 43, 43, 43, 43, 43],
+                above90: [0, 1, 1, 10, 10, 7, 2],
+                below33: [9, 8, 4, 6, 7, 2, 9]
+            },
+            '6D': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER', 'GERMAN'],
+                teachers: ['Varsha Malhotra', 'Sangeeta Singh', 'Vishal Pandey', 'Vani Yagnik', 'Ranjana Rai', 'Banasmita Moharana', 'Shrestha'],
+                avg: [12.05, 11.57, 16.17, 12.63, 12.43, 10.67, 14.61],
+                students: [22, 23, 23, 24, 23, 24, 23],
+                above90: [1, 1, 7, 4, 1, 2, 10],
+                below33: [3, 1, 0, 4, 4, 6, 3]
+            },
+            '7A': {
+                subjects: ['ENGLISH', 'HINDI', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER'],
+                teachers: ['Stela', 'Pooja Tiwari', 'Twinkle', 'Anurag Chaturvedi', 'Vani Yagnik', 'Ranjeet Dey', 'M.S. Priya'],
+                avg: [11.40, 15.27, 14.49, 12.13, 13.27, 12.47, 12.00],
+                students: [45, 45, 45, 45, 45, 45, 45],
+                above90: [2, 4, 5, 3, 2, 6, 4],
+                below33: [8, 2, 3, 8, 4, 8, 4]
+            },
+            '7B': {
+                subjects: ['ENGLISH', 'HINDI', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER'],
+                teachers: ['Stela', 'Sangeeta Singh', 'Twinkle', 'Anurag Chaturvedi', 'Shazmeena', 'Ranjana Rai', 'M.S. Priya'],
+                avg: [8.23, 12.02, 12.63, 10.56, 11.74, 10.72, 10.21],
+                students: [43, 44, 43, 43, 43, 43, 42],
+                above90: [0, 1, 0, 4, 2, 5, 0],
+                below33: [13, 5, 4, 7, 4, 13, 8]
+            },
+            '7C': {
+                subjects: ['ENGLISH', 'HINDI', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER'],
+                teachers: ['Dibya Kundu', 'Pooja Tiwari', 'Twinkle', 'Anurag Chaturvedi', 'Ashish Kumar Singh', 'Ranjeet Dey', 'Banasmita Moharana'],
+                avg: [11.21, 15.95, 12.65, 12.50, 13.70, 12.03, 11.21],
+                students: [42, 42, 43, 42, 43, 40, 43],
+                above90: [1, 1, 5, 2, 3, 3, 1],
+                below33: [6, 0, 7, 4, 2, 7, 10]
+            },
+            '7D': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER', 'GERMAN'],
+                teachers: ['Anjali Kumari', 'Sangeeta Singh', 'Vishal Pandey', 'Ashish', 'Ranjeet Dey', 'Banasmita', 'Shrestha'],
+                avg: [11.69, 15.28, 13.34, 14.83, 13.21, 13.24, 10.38],
+                students: [29, 29, 29, 29, 29, 29, 29],
+                above90: [0, 4, 1, 5, 10, 3, 4],
+                below33: [3, 0, 2, 1, 4, 4, 9]
+            },
+            '8A': {
+                subjects: ['ENGLISH', 'HINDI', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER'],
+                teachers: ['Anjali', 'Pooja Tiwari', 'Twinkle', 'Anurag Chaturvedi', 'Shazmeena Rashid', 'Ranjana Rai', 'Banasmita Moharana'],
+                avg: [14.32, 14.85, 16.98, 10.95, 11.76, 13.54, 12.90],
+                students: [41, 41, 41, 41, 41, 41, 41],
+                above90: [9, 2, 23, 5, 1, 6, 3],
+                below33: [6, 0, 0, 9, 7, 5, 3]
+            },
+            '8B': {
+                subjects: ['ENGLISH', 'HINDI', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER'],
+                teachers: ['Dibya Kundoo', 'Sangeeta Singh', 'Twinkle', 'Anurag Chaturvedi', 'Vani Yagnik', 'Ranjeet Dey', 'M.S. Priya'],
+                avg: [13.55, 13.33, 13.55, 11.66, 11.64, 14.32, 12.68],
+                students: [44, 43, 44, 44, 44, 44, 44],
+                above90: [2, 6, 7, 5, 4, 10, 5],
+                below33: [3, 3, 7, 7, 7, 4, 5]
+            },
+            '8C': {
+                subjects: ['ENGLISH', 'HINDI', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER'],
+                teachers: ['Dibya Kundoo', 'Sangeeta Singh', 'Twinkle', 'Gyanvendra', 'Shazmeena Rashid', 'Vijay Gupta', 'Banasmita'],
+                avg: [11.34, 12.87, 13.97, 9.10, 9.25, 14.53, 10.93],
+                students: [41, 38, 38, 41, 40, 40, 40],
+                above90: [2, 0, 8, 2, 1, 9, 0],
+                below33: [7, 1, 2, 16, 13, 2, 7]
+            },
+            '8D': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER', 'GERMAN'],
+                teachers: ['Stela', 'Pooja Tiwari', 'Gyanvendra', 'Shazmeena', 'Manoj Saxena', 'Banasmita Moharana', 'Shrestha'],
+                avg: [13.22, 14.87, 11.13, 11.48, 17.82, 12.09, 12.91],
+                students: [23, 23, 23, 23, 22, 23, 22],
+                above90: [3, 0, 0, 1, 15, 0, 0],
+                below33: [2, 0, 6, 2, 0, 3, 1]
+            },
+            '9A': {
+                subjects: ['ENGLISH', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER APPLICATION'],
+                teachers: ['Anjali', 'Dr. Rashmi Prabha Kalvint', 'Shobhit Kumar Srivastava', 'Kostubh(Phys),Ashish Singh(BIO),Shazmeena(Che)', 'Vijay Gupta(Geo/Eco),Manoj Saxena(His/Civ)', 'Govind kumar yadav'],
+                avg: [15.76, 15.76, 12.20, 14.56, 16.80, 17.00],
+                students: [25, 25, 25, 25, 25, 25],
+                above90: [3, 6, 5, 4, 12, 10],
+                below33: [0, 0, 6, 0, 0, 0]
+            },
+            '9B': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER APPLICATION'],
+                teachers: ['Anjali', 'Shailesh Yadav', 'Gyanvendra', 'Anurag(Phys),Shazmeena(Che),Ashish Singh(BIO)', 'Vijay Gupta(Geo/Eco),Manoj Saxena(His/Civ)', 'Govind kumar yadav'],
+                avg: [12.39, 16.51, 10.46, 11.71, 15.78, 15.61],
+                students: [41, 41, 41, 41, 41, 41],
+                above90: [0, 15, 2, 2, 14, 10],
+                below33: [4, 0, 13, 6, 2, 2]
+            },
+            '9C': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER APPLICATION'],
+                teachers: ['Anjali Kumari', 'Shailesh Yadav', 'Gyanvendra', 'Anurag(Phys),Mahashweta(Che),Ashish Singh(BIO)', 'Vijay Gupta(Geo/Eco),Manoj Saxena(His/Civ)', 'Govind kumar yadav'],
+                avg: [13.82, 16.80, 11.69, 11.80, 15.69, 15.58],
+                students: [45, 45, 45, 45, 45, 45],
+                above90: [2, 20, 1, 0, 16, 12],
+                below33: [3, 1, 9, 6, 1, 2]
+            },
+            '9D': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER APPLICATION'],
+                teachers: ['Dibya Kundoo', 'Shailesh Yadav', 'Vishal Pandey', 'Ajeet kumar(Phys),Shazmeena(Che),Ashish singh(Bio)', 'Vijay Gupta(Geo/Eco),Manoj Saxena(His/Civ)', 'Govind kumar yadav'],
+                avg: [13.67, 16.17, 12.12, 10.64, 12.79, 13.14],
+                students: [43, 42, 43, 42, 43, 43],
+                above90: [2, 11, 1, 0, 5, 6],
+                below33: [1, 0, 9, 7, 0, 4]
+            },
+            '9E': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER APPLICATION'],
+                teachers: ['Dibya Kundoo', 'Archana Mishra', 'Vishal Pandey', 'Kaustubh Shukla(Phys),Mahashweta(Che),Oshine Agarwal(Bio)', 'Vijay Gupta(Geo/Eco),Manoj Saxena(His/Civ)', 'M.S Priya'],
+                avg: [12.62, 16.26, 13.33, 11.29, 14.57, 12.93],
+                students: [45, 46, 45, 46, 46, 46],
+                above90: [2, 18, 4, 2, 13, 3],
+                below33: [2, 0, 5, 5, 2, 4]
+            },
+            '10A': {
+                subjects: ['ENGLISH', 'SANSKRIT', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER APPLICATION'],
+                teachers: ['Shubham Choubey', 'Rashmi Kalvint', 'Shobhit Srivastav', 'Prashant Shukla(Phys),Manoj Dubey(Che),Ashish Singh(Bio)', 'Nirupma M.(Geo/Eco),Vivek Pandey(His/Civ)', 'Rakesh Gupta'],
+                avg: [15.36, 19.14, 16.64, 16.89, 12.93, 18.68],
+                students: [28, 28, 28, 28, 28, 28],
+                above90: [7, 21, 10, 13, 4, 20],
+                below33: [1, 0, 0, 0, 2, 0]
+            },
+            '10B': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER APPLICATION'],
+                teachers: ['Prashant Malviya', 'Archana Mishra', 'Pranav Pandey', 'Ajeet Kumar(Phys),Anupam(Che),Oshine Agarwal(Bio)', 'Nirupma M.(Geo/Eco),Vivek Pandey(His/Civ)', 'Rakesh Gupta'],
+                avg: [13.48, 18.21, 14.68, 13.72, 11.19, 18.16],
+                students: [29, 29, 28, 29, 31, 31],
+                above90: [1, 20, 4, 5, 2, 20],
+                below33: [2, 0, 3, 3, 5, 0]
+            },
+            '10C': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER APPLICATION'],
+                teachers: ['Prashant Malviya', 'Shailesh Singh', 'Pranav Pandey', 'Prashant Shukla(Phys),Mahashweta(Che),Oshine Agarwal(Bio)', 'Vijay Gupta(Geo/Eco),Manoj Saxena(His/Civ)', 'Rakesh Gupta'],
+                avg: [14.46, 18.66, 15.76, 17.14, 16.15, 18.85],
+                students: [37, 35, 38, 37, 40, 40],
+                above90: [3, 22, 14, 16, 8, 28],
+                below33: [1, 0, 1, 0, 0, 0]
+            },
+            '10D': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER APPLICATION'],
+                teachers: ['Shubham Chaubey', 'Shailesh Singh', 'Pranav Pandey', 'Ajeet Kumar(Phys),Manoj Dubey(Che),Ashish Singh(Bio)', 'Nirupma M.(Geo/Eco),Vivek Pandey(His/Civ)', 'Rakesh Gupta'],
+                avg: [14.28, 17.84, 15.17, 15.40, 11.05, 18.73],
+                students: [40, 38, 36, 40, 41, 41],
+                above90: [6, 22, 9, 6, 3, 30],
+                below33: [2, 1, 0, 0, 6, 0]
+            },
+            '10E': {
+                subjects: ['ENGLISH', 'HINDI', 'MATHS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER APPLICATION'],
+                teachers: ['Shubham Chaubey', 'Archana Mishra', 'Shobhit Srivastav', 'Prashant Shukla(Phys),Mahashweta(Che),Ashish Singh(Bio)', 'Nirupma M.(Geo/Eco),Vivek Pandey(His/Civ)', 'Govind Yadav'],
+                avg: [16.29, 17.75, 14.68, 16.41, 12.21, 18.26],
+                students: [41, 40, 40, 41, 42, 42],
+                above90: [13, 25, 11, 17, 2, 24],
+                below33: [1, 1, 5, 1, 4, 0]
+            },
+            '11A': {
+                subjects: ['ENGLISH', 'PHYSICS', 'CHEMISTRY', 'BIOLOGY', 'PHYSICAL EDUCATION', 'COMPUTER SCIENCE', 'HINDI', 'VOCAL MUSIC', 'PAINTING', 'AGRICULTURE SCIENCE'],
+                teachers: ['Prashant Malviya', 'Ajit Kumar singh', 'Mr. Manoj Dubey', 'Miss. Oshine Agarwal', 'Mr. Umesh Yadav', 'Mr.Rakesh Gupta', 'Mrs. Archna Mishra', 'Mr.Nagendra Sharma', 'Mr. Akhilesh Vishwakarma', 'Shritej Jha'],
+                avg: [15.42, 11.55, 9.40, 11.26, 16.70, 15.83, 20.00, 14.00, 10.40, 12.88],
+                students: [31, 31, 30, 31, 10, 6, 1, 5, 5, 2],
+                above90: [4, 1, 1, 3, 3, 2, 1, 0, 1, 0],
+                below33: [0, 7, 8, 4, 0, 0, 0, 0, 1, 0]
+            },
+            '11B': {
+                subjects: ['ENGLISH', 'PHYSICS', 'CHEMISTRY', 'PHYSICAL EDUCATION', 'COMPUTER SCIENCE', 'HINDI', 'VOCAL MUSIC', 'PAINTING', 'MATHS'],
+                teachers: ['Shubham Choubey', 'Prashant Shukla', 'Mahashweta', 'Umesh Yadav', 'Mr.Rakesh Gupta', 'Mrs.Archana Mishra', 'Mr.Nagendra Sharma', 'Mr. Akhilesh Vishwakarma', 'Pranav Pandey'],
+                avg: [16.18, 12.63, 13.21, 15.17, 16.56, 17.67, 14.00, 9.75, 12.42],
+                students: [33, 32, 33, 6, 16, 3, 3, 4, 33],
+                above90: [4, 1, 5, 2, 6, 1, 0, 0, 3],
+                below33: [0, 3, 4, 0, 0, 0, 0, 0, 0]
+            },
+            '11C': {
+                subjects: ['ENGLISH', 'ACCOUNTANCY', 'ECONOMICS', 'BUSINESS STUDIES', 'PHYSICAL EDUCATION', 'COMPUTER SCIENCE', 'HINDI', 'VOCAL MUSIC', 'PAINTING', 'MATHS'],
+                teachers: ['Ganesh Shankar', 'Mr. Sandeep Gupta', 'Mr. Ravi Soni', 'Mrs. Manjula Tiwari', 'Mr. Umesh Yadav', 'Mr.Rakesh Gupta', 'Mrs.Archana Mishra', 'Mr. Nagendra Sharma', 'Mr. Akhilesh Vishwakarma', 'Pranav Pandey'],
+                avg: [16.43, 10.82, 12.22, 14.51, 13.20, 12.79, 16.00, 13.20, 10.00, 8.00],
+                students: [49, 49, 49, 45, 10, 14, 3, 5, 8, 4],
+                above90: [11, 3, 1, 12, 0, 1, 0, 0, 1, 0],
+                below33: [0, 0, 3, 3, 0, 1, 0, 0, 3, 2]
+            },
+            '11D': {
+                subjects: ['ENGLISH', 'POLITICAL SCIENCE', 'SOCIOLOGY', 'GEOGRAPHY', 'HISTORY', 'PSYCHOLOGY', 'ECONOMICS', 'PHYSICAL EDUCATION', 'HINDI', 'SANSKRIT', 'VOCAL MUSIC', 'PAINTING', 'AGRICULTURE'],
+                teachers: ['Mr.Prashant Malvia', 'Mrs. Shraboney', 'Mrs. Shraboney', 'Mrs. Nirupma Mishra', 'Mr. Vivek Paney', 'Miss. Nidhi singh', 'Mr. Ravi Soni', 'Mr. Umesh Yadav', 'Mrs.Archana Mishra', 'Mrs.Rashmi', 'Mr. Nagendra Sharma', 'Mr. Akhilesh Vishwakarma', 'Shritej Jha'],
+                avg: [16.33, 12.50, 9.00, 18.86, 13.15, 17.60, 15.67, 18.50, 16.50, 19.00, 13.80, 18.33, 13.50],
+                students: [18, 12, 3, 14, 13, 5, 6, 2, 4, 1, 5, 3, 1],
+                above90: [4, 2, 0, 12, 1, 3, 0, 1, 0, 1, 2, 1, 0],
+                below33: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0]
+            },
+            '12A': {
+                subjects: ['ENGLISH', 'PHYSICS', 'CHEMISTRY', 'BIOLOGY', 'PHYSICAL EDUCATION', 'COMPUTER SCIENCE', 'SANSKRIT', 'VOCAL MUSIC', 'PAINTING', 'AGRICULTURE SCIENCE'],
+                teachers: ['Prashant Malviya', 'Ajit Kumar singh', 'Mr. Manoj Dubey', 'Miss. Oshine Agarwal', 'Mr. Umesh Yadav', 'Mr.Rakesh Gupta', 'Mrs. Rashmi Kalvint', 'Mr.Nagendra Sharma', 'Mr. Akhilesh Vishwakarma', 'Akash Pal'],
+                avg: [14.37, 10.72, 13.92, 14.08, 13.60, 16.60, 15.00, 15.40, 9.20, 17.14],
+                students: [38, 36, 37, 38, 5, 10, 3, 5, 5, 7],
+                above90: [3, 0, 0, 5, 1, 4, 0, 0, 0, 4],
+                below33: [1, 3, 0, 1, 0, 0, 0, 0, 2, 0]
+            },
+            '12B': {
+                subjects: ['ENGLISH', 'PHYSICS', 'CHEMISTRY', 'MATHS', 'PHYSICAL EDUCATION', 'COMPUTER SCIENCE', 'HINDI', 'SANSKRIT', 'VOCAL MUSIC', 'PAINTING'],
+                teachers: ['Prashant Malviya', 'Prashant Shukla', 'Mahashweta', 'Sobhit Srivastava', 'Umesh Yadav', 'Mr.Rakesh Gupta', 'Mrs.Archana Mishra', 'Mrs. Rashmi Kalvint', 'Mr.Nagendra Sharma', 'Mr. Akhilesh Vishwakarma'],
+                avg: [14.90, 15.43, 15.88, 12.60, 17.25, 16.28, 13.33, 16.20, 16.33, 10.00],
+                students: [40, 42, 41, 40, 4, 18, 3, 5, 3, 5],
+                above90: [1, 5, 7, 2, 1, 5, 0, 0, 0, 0],
+                below33: [0, 0, 0, 2, 0, 0, 0, 0, 0, 0]
+            },
+            '12C': {
+                subjects: ['ENGLISH', 'ACCOUNTANCY', 'ECONOMICS', 'BUSINESS STUDIES', 'PHYSICAL EDUCATION', 'COMPUTER SCIENCE', 'HINDI', 'VOCAL MUSIC', 'PAINTING', 'SANSKRIT', 'AGRICULTURE SCIENCE'],
+                teachers: ['Ganesh Shankar', 'Mr. Sandeep Gupta', 'Mr. Ravi Soni', 'Mrs. Manjula Tiwari', 'Mr. Umesh Yadav', 'Mr.Rakesh Gupta', 'Mrs.Archana Mishra', 'Mr. Nagendra Sharma', 'Mr. Akhilesh Vishwakarma', 'Mrs. Rashmi Kalvint', 'Shritej Jha'],
+                avg: [16.36, 15.86, 16.03, 15.69, 14.20, 14.33, 20.00, 14.00, 17.25, 13.33, 11.50],
+                students: [33, 35, 31, 32, 10, 6, 1, 2, 4, 3, 2],
+                above90: [5, 12, 14, 6, 0, 3, 1, 0, 0, 0, 0],
+                below33: [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+            },
+            '12D': {
+                subjects: ['ENGLISH', 'POLITICAL SCIENCE', 'SOCIOLOGY', 'GEOGRAPHY', 'HISTORY', 'PSYCHOLOGY', 'ECONOMICS', 'PHYSICAL EDUCATION', 'COMPUTER SCIENCE', 'HINDI', 'VOCAL MUSIC', 'PAINTING', 'SANSKRIT', 'AGRICULTURE SCIENCE'],
+                teachers: ['Shubham Chaubey', 'Mrs. Shraboney', 'Mrs. Shraboney', 'Mrs. Nirupma Mishra', 'Mr. Vivek Paney', 'Miss. Nidhi singh', 'Mr. Ravi Soni', 'Mr. Umesh Yadav', 'Mrs.Archana Mishra', 'Mrs.Rashmi', 'Mr. Nagendra Sharma', 'Mr. Akhilesh Vishwakarma', 'Mrs. Rashmi Kalvint', 'Shritej Jha'],
+                avg: [16.46, 13.76, 11.64, 13.40, 13.63, 8.86, 16.00, 11.20, 17.00, 12.38, 13.80, 14.75, 14.00, 13.67],
+                students: [41, 17, 11, 25, 16, 7, 17, 5, 4, 8, 5, 8, 1, 3],
+                above90: [22, 5, 0, 6, 5, 0, 7, 0, 2, 3, 1, 1, 0, 0],
+                below33: [2, 1, 1, 3, 2, 1, 0, 0, 0, 2, 0, 0, 0, 0]
+            }
+        };
+
+        // Chart and table rendering logic
+        const ctx = document.getElementById('performanceChart').getContext('2d');
+        let chart;
+
+        // Function to update section dropdown based on selected grade
+        function updateSectionOptions() {
+            const classFilter = document.getElementById('classFilter').value;
+            const sectionFilter = document.getElementById('sectionFilter');
+            sectionFilter.innerHTML = '<option value="all">All Sections</option>';
+
+            const availableSections = [...new Set(Object.keys(data)
+                .filter(className => classFilter === 'all' || className.startsWith(classFilter.replace('st', '').replace('nd', '').replace('rd', '').replace('th', '')))
+                .map(className => className.replace(/^\d+/, '')))].sort();
+
+            availableSections.forEach(section => {
+                const option = document.createElement('option');
+                option.value = section;
+                option.textContent = `Section ${section}`;
+                sectionFilter.appendChild(option);
+            });
+        }
+
+        function updateChart() {
+            const classFilter = document.getElementById('classFilter').value;
+            const sectionFilter = document.getElementById('sectionFilter').value;
+            const chartType = document.getElementById('chartType').value;
+            let labels = Object.keys(data);
+
+            // Filter classes by grade and section
+            if (classFilter !== 'all') {
+                labels = labels.filter(className => className.startsWith(classFilter.replace('st', '').replace('nd', '').replace('rd', '').replace('th', '')));
+            }
+            if (sectionFilter !== 'all') {
+                labels = labels.filter(className => className.endsWith(sectionFilter));
+            }
+
+            const datasets = [];
+            const subjects = ['ENGLISH', 'HINDI', 'SANSKRIT', 'MATHS', 'EVS', 'SCIENCE', 'SOCIAL SCIENCE', 'COMPUTER', 'COMPUTER APPLICATION', 'COMPUTER SCIENCE', 'PHYSICS', 'CHEMISTRY', 'BIOLOGY', 'PHYSICAL EDUCATION', 'VOCAL MUSIC', 'PAINTING', 'AGRICULTURE SCIENCE', 'ACCOUNTANCY', 'ECONOMICS', 'BUSINESS STUDIES', 'POLITICAL SCIENCE', 'SOCIOLOGY', 'GEOGRAPHY', 'HISTORY', 'PSYCHOLOGY'];
+            const colors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40', '#C9CBCF', '#7BC043', '#FF6F61', '#6B7280', '#FBBF24', '#34D399', '#EC4899', '#3B82F6', '#F59E0B', '#10B981', '#8B5CF6', '#EF4444', '#6366F1', '#F472B6', '#4B5563', '#F87171', '#0EA5E9', '#D1D5DB'];
+
+            // Prepare datasets with teacher names in tooltips
+            subjects.forEach((subject, index) => {
+                const subjectData = labels.map(className => {
+                    const classData = data[className];
+                    const subjectIndex = classData.subjects.indexOf(subject);
+                    return subjectIndex !== -1 ? classData[chartType][subjectIndex] : null;
+                });
+                const teacherData = labels.map(className => {
+                    const classData = data[className];
+                    const subjectIndex = classData.subjects.indexOf(subject);
+                    return subjectIndex !== -1 ? classData.teachers[subjectIndex] : null;
+                });
+
+                if (subjectData.some(val => val !== null)) {
+                    datasets.push({
+                        label: subject,
+                        data: subjectData,
+                        backgroundColor: colors[index % colors.length],
+                        borderColor: colors[index % colors.length],
+                        borderWidth: 1,
+                        teacher: teacherData // Store teacher data for tooltips
+                    });
+                }
+            });
+
+            // Destroy existing chart if it exists
+            if (chart) chart.destroy();
+
+            // Create new chart
+            try {
+                chart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: datasets
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: chartType === 'avg' ? 'Average Marks (out of 20)' : 'Number of Students',
+                                    font: { size: 12 }
+                                },
+                                ticks: { font: { size: 12 } }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Class',
+                                    font: { size: 12 }
+                                },
+                                ticks: { font: { size: 12 }, maxRotation: 45, minRotation: 45 }
+                            }
+                        },
+                        plugins: {
+                            legend: { position: 'top' },
+                            title: {
+                                display: true,
+                                text: chartType === 'avg' ? `Average Marks by Subject and Class (${classFilter === 'all' ? 'All Classes' : classFilter}${sectionFilter !== 'all' ? `, Section ${sectionFilter}` : ''})` :
+                                      chartType === 'above90' ? `Students Above 90% by Subject and Class (${classFilter === 'all' ? 'All Classes' : classFilter}${sectionFilter !== 'all' ? `, Section ${sectionFilter}` : ''})` :
+                                      `Students Below 33% by Subject and Class (${classFilter === 'all' ? 'All Classes' : classFilter}${sectionFilter !== 'all' ? `, Section ${sectionFilter}` : ''})`,
+                                font: { size: 16 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const dataset = context.dataset;
+                                        const index = context.dataIndex;
+                                        const teacher = dataset.teacher[index] || 'Unknown';
+                                        const value = context.parsed.y;
+                                        return `${dataset.label} (Teacher: ${teacher}): ${value}${chartType === 'avg' ? '' : ' students'}`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error rendering chart:', error);
+                alert('Failed to render chart. Please check the console for details.');
+            }
+        }
+
+        // Update table
+        function updateTable() {
+            const classFilter = document.getElementById('classFilter').value;
+            const sectionFilter = document.getElementById('sectionFilter').value;
+            const tableBody = document.getElementById('dataTable').querySelector('tbody');
+            tableBody.innerHTML = '';
+
+            Object.keys(data).forEach(className => {
+                if (classFilter !== 'all' && !className.startsWith(classFilter.replace('st', '').replace('nd', '').replace('rd', '').replace('th', ''))) {
+                    return;
+                }
+                if (sectionFilter !== 'all' && !className.endsWith(sectionFilter)) {
+                    return;
+                }
+                const classData = data[className];
+                classData.subjects.forEach((subject, index) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${className}</td>
+                        <td>${subject}</td>
+                        <td>${classData.teachers[index]}</td>
+                        <td>${classData.avg[index].toFixed(2)}</td>
+                        <td>${classData.students[index]}</td>
+                        <td>${classData.above90[index]}</td>
+                        <td>${classData.below33[index]}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            });
+        }
+
+        // Event listeners for filters
+        document.getElementById('classFilter').addEventListener('change', () => {
+            updateSectionOptions();
+            updateChart();
+            updateTable();
+        });
+        document.getElementById('sectionFilter').addEventListener('change', () => {
+            updateChart();
+            updateTable();
+        });
+        document.getElementById('chartType').addEventListener('change', () => {
+            updateChart();
+            updateTable();
+        });
+
+        // Initial render
+        try {
+            updateSectionOptions();
+            updateChart();
+            updateTable();
+        } catch (error) {
+            console.error('Initial render error:', error);
+            alert('Failed to initialize dashboard. Please check the console for details.');
+        }
+    </script>
+</body>
+</html>
